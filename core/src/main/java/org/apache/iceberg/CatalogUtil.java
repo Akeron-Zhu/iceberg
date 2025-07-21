@@ -67,7 +67,8 @@ public class CatalogUtil {
    *   <li>hadoop: org.apache.iceberg.hadoop.HadoopCatalog
    * </ul>
    */
-  public static final String ICEBERG_CATALOG_TYPE = "type";
+  public static final String ICEBERG_CATALO
+        G_TYPE = "type";
 
   public static final String ICEBERG_CATALOG_TYPE_HADOOP = "hadoop";
   public static final String ICEBERG_CATALOG_TYPE_HIVE = "hive";
@@ -75,7 +76,7 @@ public class CatalogUtil {
   public static final String ICEBERG_CATALOG_TYPE_GLUE = "glue";
   public static final String ICEBERG_CATALOG_TYPE_NESSIE = "nessie";
   public static final String ICEBERG_CATALOG_TYPE_JDBC = "jdbc";
-
+  // 六种catalog
   public static final String ICEBERG_CATALOG_HADOOP = "org.apache.iceberg.hadoop.HadoopCatalog";
   public static final String ICEBERG_CATALOG_HIVE = "org.apache.iceberg.hive.HiveCatalog";
   public static final String ICEBERG_CATALOG_REST = "org.apache.iceberg.rest.RESTCatalog";

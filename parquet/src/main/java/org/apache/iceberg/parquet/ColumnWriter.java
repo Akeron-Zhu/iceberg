@@ -83,7 +83,7 @@ public abstract class ColumnWriter<T> implements TripleWriter<T> {
 
   private final ColumnDescriptor desc;
   private final int maxDefinitionLevel;
-
+  // 老套路，包装原组件里，对应组件，这里是paqruet中的ColumnWriter
   private org.apache.parquet.column.ColumnWriter columnWriter = null;
 
   private ColumnWriter(ColumnDescriptor desc) {

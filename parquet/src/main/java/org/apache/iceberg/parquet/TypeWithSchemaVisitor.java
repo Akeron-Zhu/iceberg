@@ -40,36 +40,50 @@ public class TypeWithSchemaVisitor<T> {
   @SuppressWarnings("checkstyle:VisibilityModifier")
   protected ArrayDeque<String> fieldNames = new ArrayDeque<>();
 
-  @SuppressWarnings("checkstyle:CyclomaticComplexity")
-  public static <T> T visit(
-      org.apache.iceberg.types.Type iType, Type type, TypeWithSchemaVisitor<T> visitor) {
-    if (type instanceof MessageType) {
-      Types.StructType struct = iType != null ? iType.asStructType() : null;
-      return visitor.message(
-          struct, (MessageType) type, visitFields(struct, type.asGroupType(), visitor));
+/**
+ * 访问不同类型，使用提供的访问者执行特定类型的操作。
+ * 该方法支持访问 Iceberg 类型和 Parquet 类型，处理原始类型、结构类型、列表、映射和变体类型。
+ *
+ * @param iType Iceberg 类型，可以为 null。
+ * @param type Parquet 类型，不应为 null。
+ * @param visitor 实现 TypeWithSchemaVisitor 接口的访问者，用于访问不同类型。
+ * @param <T> 访问者返回的泛型类型。
+ * @return 访问的结果，由访问者确定。
+ */
+@SuppressWarnings("checkstyle:CyclomaticComplexity")
+public static <T> T visit(
+    org.apache.iceberg.types.Type iType, Type type, TypeWithSchemaVisitor<T> visitor) { //visitor是子类，实现了一系列message等函数
+  // 处理类型为消息类型的情况
+  if (type instanceof MessageType) {
+    Types.StructType struct = iType != null ? iType.asStructType() : null;
+    return visitor.message(
+        struct, (MessageType) type, visitFields(struct, type.asGroupType(), visitor));
 
-    } else if (type.isPrimitive()) {
-      org.apache.iceberg.types.Type.PrimitiveType iPrimitive =
-          iType != null ? iType.asPrimitiveType() : null;
-      return visitor.primitive(iPrimitive, type.asPrimitiveType());
+  // 处理原始类型
+  } else if (type.isPrimitive()) {
+    org.apache.iceberg.types.Type.PrimitiveType iPrimitive =
+        iType != null ? iType.asPrimitiveType() : null;
+    return visitor.primitive(iPrimitive, type.asPrimitiveType());
 
-    } else {
-      // if not a primitive, the typeId must be a group
-      GroupType group = type.asGroupType();
-      LogicalTypeAnnotation annotation = group.getLogicalTypeAnnotation();
-      if (annotation instanceof ListLogicalTypeAnnotation) {
-        return visitList(iType, group, visitor);
-      } else if (annotation instanceof MapLogicalTypeAnnotation) {
-        return visitMap(iType, group, visitor);
-      } else if (iType != null && iType.isVariantType()) {
-        // when Parquet has a VARIANT logical type, use it here
-        return visitVariant(iType.asVariantType(), group, visitor);
-      }
-
-      Types.StructType struct = iType != null ? iType.asStructType() : null;
-      return visitor.struct(struct, group, visitFields(struct, group, visitor));
+  // 处理非原始类型，必须是组类型
+  } else {
+    GroupType group = type.asGroupType();
+    LogicalTypeAnnotation annotation = group.getLogicalTypeAnnotation();
+    // 处理列表逻辑类型
+    if (annotation instanceof ListLogicalTypeAnnotation) {
+      return visitList(iType, group, visitor);
+    // 处理映射逻辑类型
+    } else if (annotation instanceof MapLogicalTypeAnnotation) {
+      return visitMap(iType, group, visitor);
+    // 处理变体类型
+    } else if (iType != null && iType.isVariantType()) {
+      return visitVariant(iType.asVariantType(), group, visitor);
     }
+
+    Types.StructType struct = iType != null ? iType.asStructType() : null;
+    return visitor.struct(struct, group, visitFields(struct, group, visitor));
   }
+}
 
   private static <T> T visitList(
       org.apache.iceberg.types.Type iType, GroupType group, TypeWithSchemaVisitor<T> visitor) {

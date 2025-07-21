@@ -88,10 +88,10 @@ abstract class BaseBatchReader<T extends ScanTask> extends BaseReader<ColumnarBa
     // get required schema if there are deletes
     Schema requiredSchema = deleteFilter != null ? deleteFilter.requiredSchema() : expectedSchema();
 
-    return Parquet.read(inputFile)
-        .project(requiredSchema)
-        .split(start, length)
-        .createBatchedReaderFunc(
+    return Parquet.read(inputFile) // 静态方法，内部调用ReadBuilder(file)
+        .project(requiredSchema) // ReadBuilder的链式调用，设置schema
+        .split(start, length) // 设置读取的内容范围
+        .createBatchedReaderFunc( // 设置BatchedReaderFunc，用于自定义Parquet读取器
             fileSchema -> {
               if (parquetConf.readerType() == ParquetReaderType.COMET) {
                 return VectorizedSparkParquetReaders.buildCometReader(
@@ -101,14 +101,14 @@ abstract class BaseBatchReader<T extends ScanTask> extends BaseReader<ColumnarBa
                     requiredSchema, fileSchema, idToConstant, deleteFilter);
               }
             })
-        .recordsPerBatch(parquetConf.batchSize())
-        .filter(residual)
-        .caseSensitive(caseSensitive())
+        .recordsPerBatch(parquetConf.batchSize()) // 设置batchsize
+        .filter(residual) // 设置batchsize
+        .caseSensitive(caseSensitive()) // 设置caseSensitive
         // Spark eagerly consumes the batches. So the underlying memory allocated could be reused
         // without worrying about subsequent reads clobbering over each other. This improves
         // read performance as every batch read doesn't have to pay the cost of allocating memory.
-        .reuseContainers()
-        .withNameMapping(nameMapping())
+        .reuseContainers() // 设置重用内存
+        .withNameMapping(nameMapping()) // 设置nameMapping
         .build();
   }
 

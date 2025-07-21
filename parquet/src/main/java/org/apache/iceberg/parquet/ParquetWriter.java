@@ -52,7 +52,7 @@ class ParquetWriter<T> implements FileAppender<T>, Closeable {
   private final ParquetProperties props;
   private final CodecFactory.BytesCompressor compressor;
   private final MessageType parquetSchema;
-  private final ParquetValueWriter<T> model;
+  private final ParquetValueWriter<T> model; //model 负责数据的低级别写入，将数据写入到列存储中
   private final MetricsConfig metricsConfig;
   private final int columnIndexTruncateLength;
   private final ParquetFileWriter.Mode writeMode;
@@ -60,12 +60,12 @@ class ParquetWriter<T> implements FileAppender<T>, Closeable {
   private final Configuration conf;
   private final InternalFileEncryptor fileEncryptor;
 
-  private ColumnChunkPageWriteStore pageStore = null;
-  private ColumnWriteStore writeStore;
+  private ColumnChunkPageWriteStore pageStore = null; //负责将 writeStore 中的数据组织成数据页，并最终将这些数据页写入到文件中。
+  private ColumnWriteStore writeStore; //负责在内存中缓冲数据，将数据组织成列存储格式。
   private long recordCount = 0;
   private long nextCheckRecordCount = 10;
   private boolean closed;
-  private ParquetFileWriter writer;
+  private ParquetFileWriter writer; //writer 负责高级别的文件管理，将列存储中的数据写入到 Parquet 文件中
   private int rowGroupOrdinal;
 
   private static final String COLUMN_INDEX_TRUNCATE_LENGTH = "parquet.columnindex.truncate.length";
@@ -92,7 +92,7 @@ class ParquetWriter<T> implements FileAppender<T>, Closeable {
     this.compressor =
         new ParquetCodecFactory(conf, props.getPageSizeThreshold()).getCompressor(codec);
     this.parquetSchema = parquetSchema;
-    this.model = (ParquetValueWriter<T>) createWriterFunc.apply(schema, parquetSchema);
+    this.model = (ParquetValueWriter<T>) createWriterFunc.apply(schema, parquetSchema);// 根据spark的schema和parquet的shema生成对应的Writer
     this.metricsConfig = metricsConfig;
     this.columnIndexTruncateLength =
         conf.getInt(COLUMN_INDEX_TRUNCATE_LENGTH, DEFAULT_COLUMN_INDEX_TRUNCATE_LENGTH);
@@ -165,13 +165,13 @@ class ParquetWriter<T> implements FileAppender<T>, Closeable {
       long length = 0L;
 
       if (writer != null) {
-        length += writer.getPos();
+        length += writer.getPos(); // 已写入文件的长度
       }
 
       if (!closed && recordCount > 0) {
         // recordCount > 0 when there are records in the write store that have not been flushed to
         // the Parquet file
-        length += writeStore.getBufferedSize();
+        length += writeStore.getBufferedSize(); // 在缓存中的未写入数据的长度
       }
 
       return length;
@@ -212,10 +212,10 @@ class ParquetWriter<T> implements FileAppender<T>, Closeable {
     try {
       if (recordCount > 0) {
         ensureWriterInitialized();
-        writer.startBlock(recordCount);
+        writer.startBlock(recordCount); //开始一个block，即行组RowGroup
         writeStore.flush();
-        pageStore.flushToFileWriter(writer);
-        writer.endBlock();
+        pageStore.flushToFileWriter(writer); //由pageStore将writeStore 中的数据组织成数据页，并最终将这些数据页写入到文件中
+        writer.endBlock(); // 结束当前RowGroups
         if (!finished) {
           writeStore.close();
           startRowGroup();
@@ -245,9 +245,9 @@ class ParquetWriter<T> implements FileAppender<T>, Closeable {
             fileEncryptor,
             rowGroupOrdinal);
     this.rowGroupOrdinal++;
-
+    // 由pageStore生成writeStore
     this.writeStore = props.newColumnWriteStore(parquetSchema, pageStore, pageStore);
-
+    // model设置存储，即writeStore
     model.setColumnStore(writeStore);
   }
 

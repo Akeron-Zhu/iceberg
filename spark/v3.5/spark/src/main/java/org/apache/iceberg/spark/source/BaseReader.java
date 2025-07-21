@@ -70,14 +70,14 @@ abstract class BaseReader<T, TaskT extends ScanTask> implements Closeable {
   private final Schema expectedSchema;
   private final boolean caseSensitive;
   private final NameMapping nameMapping;
-  private final ScanTaskGroup<TaskT> taskGroup;
-  private final Iterator<TaskT> tasks;
+  private final ScanTaskGroup<TaskT> taskGroup; // 本次任务所有Task的集合，因为一次读取任务可能涉及多个文件，且每个文件读一小部分，所以有多个读文件的task
+  private final Iterator<TaskT> tasks;// taskGroup的迭代器形式，包含多个Task
   private final DeleteCounter counter;
 
   private Map<String, InputFile> lazyInputFiles;
-  private CloseableIterator<T> currentIterator;
-  private T current = null;
-  private TaskT currentTask = null;
+  private CloseableIterator<T> currentIterator;  // 读取currentTask得到的当前task文件的迭代器，对应相应的记录迭代器
+  private T current = null; // 当前的记录
+  private TaskT currentTask = null; // 当前的Task，从tasks中获取
 
   BaseReader(
       Table table,

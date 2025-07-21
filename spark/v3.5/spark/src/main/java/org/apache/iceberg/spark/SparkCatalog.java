@@ -231,6 +231,7 @@ public class SparkCatalog extends BaseCatalog {
     }
   }
 
+  // createTable：适用于需要立即创建并提交表的场景。例如先创建表，再提交数据。
   @Override
   public Table createTable(
       Identifier ident, StructType schema, Transform[] transforms, Map<String, String> properties)
@@ -250,6 +251,7 @@ public class SparkCatalog extends BaseCatalog {
     }
   }
 
+  // stageCreate：适用于需要在创建表后进行多个步骤操作，最后再提交的场景。例如创建表和提交数据是同一个事务操作,要么都成功要么都不。
   @Override
   public StagedTable stageCreate(
       Identifier ident, StructType schema, Transform[] transforms, Map<String, String> properties)
@@ -913,6 +915,10 @@ public class SparkCatalog extends BaseCatalog {
 
   @SuppressWarnings("CyclomaticComplexity")
   private Table loadFromPathIdentifier(PathIdentifier ident) {
+    //Pair<String, List<String>> parsed = parseLocationString("hdfs://path/to/table#branch_main#at_timestamp_1634567890#metadata_entries");
+    //调用 parseLocationString 方法后，parsed 的值将是一个 Pair，其中：
+    //first 是基本位置 hdfs://path/to/table。
+    //second 是一个包含元数据信息的列表 ["branch_main", "at_timestamp_1634567890", "metadata_entries"]
     Pair<String, List<String>> parsed = parseLocationString(ident.location());
 
     String metadataTableName = null;

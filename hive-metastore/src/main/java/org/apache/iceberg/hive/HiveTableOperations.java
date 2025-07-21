@@ -65,7 +65,7 @@ public class HiveTableOperations extends BaseMetastoreTableOperations
   private final Configuration conf;
   private final long maxHiveTablePropertySize;
   private final int metadataRefreshMaxRetries;
-  private final FileIO fileIO;
+  private final FileIO fileIO; // 用于写入和读取目录中metadata文件夹下的metadata.json文件
   private final ClientPool<IMetaStoreClient, TException> metaClients;
 
   protected HiveTableOperations(
@@ -130,8 +130,8 @@ public class HiveTableOperations extends BaseMetastoreTableOperations
   @SuppressWarnings({"checkstyle:CyclomaticComplexity", "MethodLength"})
   @Override
   protected void doCommit(TableMetadata base, TableMetadata metadata) {
-    boolean newTable = base == null;
-    String newMetadataLocation = writeNewMetadataIfRequired(newTable, metadata);
+    boolean newTable = base == null; //如果是新建表，则原来的metadata为null
+    String newMetadataLocation = writeNewMetadataIfRequired(newTable, metadata); //写入新的metadata,即metadata.json
     boolean hiveEngineEnabled = hiveEngineEnabled(metadata, conf);
     boolean keepHiveStats = conf.getBoolean(ConfigProperties.KEEP_HIVE_STATS, false);
 
@@ -143,9 +143,9 @@ public class HiveTableOperations extends BaseMetastoreTableOperations
     try {
       lock.lock();
 
-      Table tbl = loadHmsTable();
+      Table tbl = loadHmsTable(); // 获取hms中的table
 
-      if (tbl != null) {
+      if (tbl != null) { // 如果原来有表
         // If we try to create the table but the metadata location is already set, then we had a
         // concurrent commit
         if (newTable
@@ -160,7 +160,7 @@ public class HiveTableOperations extends BaseMetastoreTableOperations
 
         updateHiveTable = true;
         LOG.debug("Committing existing table: {}", fullName);
-      } else {
+      } else { // 如果是新建表，即原来没有这张表
         tbl =
             newHmsTable(
                 metadata.property(HiveCatalog.HMS_TABLE_OWNER, HiveHadoopUtil.currentUser()));
@@ -189,7 +189,7 @@ public class HiveTableOperations extends BaseMetastoreTableOperations
                 .filter(key -> !metadata.properties().containsKey(key))
                 .collect(Collectors.toSet());
       }
-
+      // 设置一列属性
       HMSTablePropertyHelper.updateHmsTableForIcebergTable(
           newMetadataLocation,
           tbl,
@@ -206,7 +206,7 @@ public class HiveTableOperations extends BaseMetastoreTableOperations
 
       lock.ensureActive();
 
-      try {
+      try { // 更新到metastore
         persistTable(
             tbl, updateHiveTable, hiveLockEnabled(base, conf) ? null : baseMetadataLocation);
         lock.ensureActive();

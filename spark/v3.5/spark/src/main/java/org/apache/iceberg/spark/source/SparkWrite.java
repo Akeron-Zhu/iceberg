@@ -674,12 +674,12 @@ abstract class SparkWrite implements Write, RequiresDistributionAndOrdering {
       PartitionSpec spec = table.specs().get(outputSpecId);
       FileIO io = table.io();
       String operationId = queryId + "-" + epochId;
-      OutputFileFactory fileFactory =
+      OutputFileFactory fileFactory = // 用于生成新文件，如parquet等，最终调用TableOperation中的io
           OutputFileFactory.builderFor(table, partitionId, taskId)
               .format(format)
               .operationId(operationId)
               .build();
-      SparkFileWriterFactory writerFactory =
+      SparkFileWriterFactory writerFactory = // 用于生成写入OutputFileFactory生成的文件的Writer
           SparkFileWriterFactory.builderFor(table)
               .dataFileFormat(format)
               .dataSchema(writeSchema)

@@ -41,7 +41,7 @@ import org.apache.iceberg.transforms.Transforms;
 public abstract class BaseMetadataTable extends BaseReadOnlyTable implements Serializable {
   private final PartitionSpec spec = PartitionSpec.unpartitioned();
   private final SortOrder sortOrder = SortOrder.unsorted();
-  private final BaseTable table;
+  private final BaseTable table; // 包含一个BaseTable，代表整个表
   private final String name;
   private final UUID uuid;
 

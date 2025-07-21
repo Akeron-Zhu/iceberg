@@ -46,21 +46,21 @@ public class ParquetWithSparkSchemaVisitor<T> {
 
   public static <T> T visit(DataType sType, Type type, ParquetWithSparkSchemaVisitor<T> visitor) {
     Preconditions.checkArgument(sType != null, "Invalid DataType: null");
-    if (type instanceof MessageType) {
+    if (type instanceof MessageType) { // 如果是结构体类型，则需要去进行递归解析struct中的Field,会再次调用本函数（visit）。
       Preconditions.checkArgument(
           sType instanceof StructType, "Invalid struct: %s is not a struct", sType);
       StructType struct = (StructType) sType;
       return visitor.message(
           struct, (MessageType) type, visitFields(struct, type.asGroupType(), visitor));
 
-    } else if (type.isPrimitive()) {
+    } else if (type.isPrimitive()) { //如果是primitive ,则使用visitor.primitive函数解析具体，结束递归
       return visitor.primitive(sType, type.asPrimitiveType());
 
     } else {
       // if not a primitive, the typeId must be a group
       GroupType group = type.asGroupType();
       LogicalTypeAnnotation annotation = group.getLogicalTypeAnnotation();
-      if (LogicalTypeAnnotation.listType().equals(annotation)) {
+      if (LogicalTypeAnnotation.listType().equals(annotation)) { //如果是list,则使用visitor.list函数解析，结束递归
         Preconditions.checkArgument(
             !group.isRepetition(Repetition.REPEATED),
             "Invalid list: top-level group is repeated: %s",
@@ -97,7 +97,7 @@ public class ParquetWithSparkSchemaVisitor<T> {
         } finally {
           visitor.fieldNames.pop();
         }
-      } else if (LogicalTypeAnnotation.mapType().equals(annotation)) {
+      } else if (LogicalTypeAnnotation.mapType().equals(annotation)) { //如果是map,则使用visitor.list函数解析，结束递归
         Preconditions.checkArgument(
             !group.isRepetition(Repetition.REPEATED),
             "Invalid map: top-level group is repeated: %s",
@@ -157,10 +157,11 @@ public class ParquetWithSparkSchemaVisitor<T> {
       Preconditions.checkArgument(
           sType instanceof StructType, "Invalid struct: %s is not a struct", sType);
       StructType struct = (StructType) sType;
-      return visitor.struct(struct, group, visitFields(struct, group, visitor));
+      return visitor.struct(struct, group, visitFields(struct, group, visitor)); // 结构体类型，继续递归
     }
   }
 
+  // 解析具体的类型，即解析某个具体的Field
   private static <T> T visitField(
       StructField sField, Type field, ParquetWithSparkSchemaVisitor<T> visitor) {
     visitor.fieldNames.push(field.getName());
@@ -171,6 +172,7 @@ public class ParquetWithSparkSchemaVisitor<T> {
     }
   }
 
+  // 主要作用是拆分结构体类型，对应到paruqet中groupType，即将struct和groupType拆分并一一对应，然后传入visitField
   private static <T> List<T> visitFields(
       StructType struct, GroupType group, ParquetWithSparkSchemaVisitor<T> visitor) {
     StructField[] sFields = struct.fields();

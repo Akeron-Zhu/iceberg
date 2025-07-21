@@ -135,7 +135,7 @@ public class VectorizedParquetReader<T> extends CloseableGroup implements Closea
       if (!hasNext()) {
         throw new NoSuchElementException();
       }
-      if (valuesRead >= nextRowGroupStart) {
+      if (valuesRead >= nextRowGroupStart) { // 读完一个RowGroup或还没开始读
         advance();
       }
 
@@ -158,7 +158,7 @@ public class VectorizedParquetReader<T> extends CloseableGroup implements Closea
       }
       PageReadStore pages;
       try {
-        pages = reader.readNextRowGroup();
+        pages = reader.readNextRowGroup(); // 以RowGroup为最小单位读取
       } catch (IOException e) {
         throw new RuntimeIOException(e);
       }

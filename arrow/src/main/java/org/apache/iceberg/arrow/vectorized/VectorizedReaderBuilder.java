@@ -83,26 +83,43 @@ public class VectorizedReaderBuilder extends TypeWithSchemaVisitor<VectorizedRea
     this.convert = convert;
   }
 
+  /**
+   * 根据预期的Iceberg结构和消息类型，创建一个矢量化读取器
+   * 该方法旨在为接收到的消息构建一个合适的矢量化读取器，以方便地读取和处理消息中的数据
+   *
+   * @param expected 预期的Iceberg结构类型，用于重组消息数据
+   * @param message 消息的类型，用于确定如何解析和读取数据
+   * @param fieldReaders 字段读取器列表，用于读取消息中的各个字段数据
+   * @return 返回一个矢量化读取器，用于高效地读取和处理消息数据
+   */
   @Override
   public VectorizedReader<?> message(
       Types.StructType expected, MessageType message, List<VectorizedReader<?>> fieldReaders) {
+    // 将消息类型转换为GroupType，以便后续处理
     GroupType groupType = message.asGroupType();
+    // 创建一个映射，用于存储字段ID到矢量化读取器的映射
     Map<Integer, VectorizedReader<?>> readersById = Maps.newHashMap();
+    // 获取GroupType中的所有字段
     List<Type> fields = groupType.getFields();
 
+    // 遍历字段，将字段ID与对应的矢量化读取器关联起来
     IntStream.range(0, fields.size())
         .filter(pos -> fields.get(pos).getId() != null)
         .forEach(pos -> readersById.put(fields.get(pos).getId().intValue(), fieldReaders.get(pos)));
 
+    // 获取Iceberg结构中的所有字段，以便后续重组消息数据
     List<Types.NestedField> icebergFields =
         expected != null ? expected.fields() : ImmutableList.of();
 
+    // 创建一个列表，用于存储重新排序后的矢量化读取器
     List<VectorizedReader<?>> reorderedFields =
         Lists.newArrayListWithExpectedSize(icebergFields.size());
 
+    // 遍历Iceberg字段，根据字段类型和ID创建或获取相应的矢量化读取器
     for (Types.NestedField field : icebergFields) {
       int id = field.fieldId();
       VectorizedReader<?> reader = readersById.get(id);
+      // 根据字段ID和类型，添加相应的矢量化读取器到列表中
       if (idToConstant.containsKey(id)) {
         reorderedFields.add(constantReader(field, idToConstant.get(id)));
       } else if (id == MetadataColumns.ROW_POSITION.fieldId()) {
@@ -121,10 +138,12 @@ public class VectorizedReaderBuilder extends TypeWithSchemaVisitor<VectorizedRea
       } else if (field.isOptional()) {
         reorderedFields.add(VectorizedArrowReader.nulls());
       } else {
+        // 如果缺少必填字段，抛出异常
         throw new IllegalArgumentException(
             String.format("Missing required field: %s", field.name()));
       }
     }
+    // 返回最终构建的矢量化读取器
     return vectorizedReader(reorderedFields);
   }
 

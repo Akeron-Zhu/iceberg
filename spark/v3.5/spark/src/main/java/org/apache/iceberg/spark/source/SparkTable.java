@@ -118,6 +118,7 @@ public class SparkTable
           .add(TableCapability.ACCEPT_ANY_SCHEMA)
           .build();
 
+  // 老套路，iceberg中的表被sparkTable包装了一层
   private final Table icebergTable;
   private final Long snapshotId;
   private final boolean refreshEagerly;

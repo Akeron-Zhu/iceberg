@@ -53,8 +53,8 @@ public class VectorizedSparkParquetReaders {
   private VectorizedSparkParquetReaders() {}
 
   public static ColumnarBatchReader buildReader(
-      Schema expectedSchema,
-      MessageType fileSchema,
+      Schema expectedSchema, // Iceberg 的类型
+      MessageType fileSchema, //  Parquet 的类型
       Map<Integer, ?> idToConstant,
       DeleteFilter<InternalRow> deleteFilter) {
     return (ColumnarBatchReader)
@@ -68,6 +68,10 @@ public class VectorizedSparkParquetReaders {
                 idToConstant,
                 ColumnarBatchReader::new,
                 deleteFilter));
+    // TypeWithSchemaVisitor的主要作用：
+    //类型匹配：将 Iceberg 的类型与 Parquet 的类型进行匹配，确保两者之间的兼容性。
+    //构建读取器：根据匹配的类型，构建相应的读取器（如 ColumnarBatchReader），用于读取 Parquet 文件中的数据。
+    //处理复杂类型：处理嵌套类型（如 StructType、ListType、MapType）和变体类型（VariantType），确保这些复杂类型能够正确地被读取和解析
   }
 
   public static CometColumnarBatchReader buildCometReader(

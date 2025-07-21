@@ -48,7 +48,12 @@ import org.apache.parquet.column.ColumnDescriptor;
 import org.apache.parquet.column.ColumnWriteStore;
 import org.apache.parquet.io.api.Binary;
 import org.apache.parquet.schema.Type;
-
+/*
+* ParquetValueWriters是Parquet的实际写入类集合，其内部实现了各种类型的写入类，例如StringWriter,通过其静态函数可以获得。
+* PrimitiveWriter<T>是个泛型类，继承于此类生成多种类型的写入类
+* 真正的写入器是ColumnWriter<T>,老套路，iceberg的实现其内部包含了parquet中的ColumnWriter
+*
+*/
 public class ParquetValueWriters {
   private ParquetValueWriters() {}
 

@@ -91,14 +91,14 @@ public class ColumnarBatchReader extends BaseBatchReader<ColumnarBatch> {
       ColumnVector[] vectors = readDataToColumnVectors();
       int numLiveRows = batchSize;
 
-      if (hasIsDeletedColumn) {
+      if (hasIsDeletedColumn) { // 是否有删除列，有的话根据删除列删除数据
         boolean[] isDeleted = buildIsDeleted(vectors);
         for (ColumnVector vector : vectors) {
           if (vector instanceof DeletedColumnVector) {
             ((DeletedColumnVector) vector).setValue(isDeleted);
           }
         }
-      } else {
+      } else {// 没有删除列则根据position delete和equ delete删除数据,生成的pair，第一个是数组代表还存活的列ID，第二个是还存活的个数
         Pair<int[], Integer> pair = buildRowIdMapping(vectors);
         if (pair != null) {
           int[] rowIdMapping = pair.first();
@@ -109,10 +109,10 @@ public class ColumnarBatchReader extends BaseBatchReader<ColumnarBatch> {
         }
       }
 
-      if (deletes != null && deletes.hasEqDeletes()) {
+      if (deletes != null && deletes.hasEqDeletes()) { // Delete Filter用于过滤不需要的数据
         vectors = ColumnarBatchUtil.removeExtraColumns(deletes, vectors);
       }
-
+      // 包装vector，并生成ColumnarBatch
       ColumnarBatch batch = new ColumnarBatch(vectors);
       batch.setNumRows(numLiveRows);
       return batch;
@@ -126,21 +126,37 @@ public class ColumnarBatchReader extends BaseBatchReader<ColumnarBatch> {
       return ColumnarBatchUtil.buildRowIdMapping(vectors, deletes, rowStartPosInBatch, batchSize);
     }
 
+    /**
+     * 从数据源读取数据到列向量中
+     * 此方法用于读取数据，并将这些数据转换为Arrow列向量格式，以便进行后续处理
+     * 它首先创建一个列向量数组来存储读取的数据，然后遍历所有读者（数据源），
+     * 从每个读者读取数据到一个VectorHolder中，并构建相应的Arrow列向量
+     *
+     * @return ColumnVector[] 返回一个Arrow列向量数组，每个列向量代表从一个数据源读取的数据
+     */
     ColumnVector[] readDataToColumnVectors() {
+      // 初始化一个列向量数组，用于存储所有读取的数据
       ColumnVector[] arrowColumnVectors = new ColumnVector[readers.length];
 
+      // 创建列向量构建器，用于构建列向量
       ColumnVectorBuilder columnVectorBuilder = new ColumnVectorBuilder();
+      // 遍历所有读者（数据源）
       for (int i = 0; i < readers.length; i += 1) {
+        // 使用当前读者读取数据到VectorHolder中
         vectorHolders[i] = readers[i].read(vectorHolders[i], batchSize);
+        // 获取当前VectorHolder中的值数量
         int numRowsInVector = vectorHolders[i].numValues();
+        // 检查读取的数据数量是否与预期的批量大小一致
         Preconditions.checkState(
             numRowsInVector == batchSize,
             "Number of rows in the vector %s didn't match expected %s ",
             numRowsInVector,
             batchSize);
 
+        // 使用列向量构建器构建列向量，并存储到列向量数组中
         arrowColumnVectors[i] = columnVectorBuilder.build(vectorHolders[i], numRowsInVector);
       }
+      // 返回列向量数组
       return arrowColumnVectors;
     }
   }

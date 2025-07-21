@@ -34,7 +34,7 @@ import org.apache.parquet.schema.MessageType;
 /**
  * Parquet writer that wraps around hadoop's {@link ParquetWriter}. It shouldn't be used in
  * production; {@link org.apache.iceberg.parquet.ParquetWriter} is a better alternative.
- *
+ * 包装hadoop中的ParquetWriter,不应在生产环境使用，推荐使用iceberg中的{@link org.apache.iceberg.parquet.ParquetWriter}
  * @deprecated use {@link org.apache.iceberg.parquet.ParquetWriter}
  */
 @Deprecated
