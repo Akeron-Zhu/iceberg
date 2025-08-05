@@ -141,20 +141,20 @@ abstract class BaseDistributedDataScan
    * @return a delete file index planned remotely
    */
   protected abstract DeleteFileIndex planDeletesRemotely(List<ManifestFile> deleteManifests);
-
+  // 生成本次任务的ScanTask
   @Override
   protected CloseableIterable<ScanTask> doPlanFiles() {
-    Snapshot snapshot = snapshot();
-
+    Snapshot snapshot = snapshot(); // 得到当前任务对应的snapshot
+    // 获取当前snapshot对应的delete manifests
     List<ManifestFile> deleteManifests = findMatchingDeleteManifests(snapshot);
     boolean mayHaveEqualityDeletes = !deleteManifests.isEmpty() && mayHaveEqualityDeletes(snapshot);
     boolean planDeletesLocally = shouldPlanDeletesLocally(deleteManifests, mayHaveEqualityDeletes);
-
+    // 获取当前Snapshot对应的data manifests
     List<ManifestFile> dataManifests = findMatchingDataManifests(snapshot);
     boolean loadColumnStats = mayHaveEqualityDeletes || shouldReturnColumnStats();
     boolean planDataLocally = shouldPlanDataLocally(dataManifests, loadColumnStats);
     boolean copyDataFiles = shouldCopyDataFiles(planDataLocally, loadColumnStats);
-
+    // 在本地或远程生成本次任务要读取的DataFile的Scan
     if (planDataLocally && planDeletesLocally) {
       return planFileTasksLocally(dataManifests, deleteManifests);
     }
@@ -266,13 +266,13 @@ abstract class BaseDistributedDataScan
         || shouldCopyRemotelyPlannedDataFiles()
         || (loadColumnStats && !shouldReturnColumnStats());
   }
-
+  // 根据DataFile和DeleteFile的ManifestFile列表，生成本次任务的FileScanTask
   @SuppressWarnings("unchecked")
   private CloseableIterable<ScanTask> planFileTasksLocally(
       List<ManifestFile> dataManifests, List<ManifestFile> deleteManifests) {
     LOG.info("Planning file tasks locally for table {}", table().name());
-    ManifestGroup manifestGroup = newManifestGroup(dataManifests, deleteManifests);
-    CloseableIterable<? extends ScanTask> fileTasks = manifestGroup.planFiles();
+    ManifestGroup manifestGroup = newManifestGroup(dataManifests, deleteManifests); // 创建ManifestGroup
+    CloseableIterable<? extends ScanTask> fileTasks = manifestGroup.planFiles(); // 生成本次任务的FileScanTask
     return (CloseableIterable<ScanTask>) fileTasks;
   }
 

@@ -80,7 +80,7 @@ public class ManifestReader<F extends ContentFile<F>> extends CloseableGroup
   }
 
   private final InputFile file;
-  private final InheritableMetadata inheritableMetadata;
+  private final InheritableMetadata inheritableMetadata; //BaseInheritableMetadata，用于设置datafile的一些信息
   private final Long firstRowId;
   private final FileType content;
   private final PartitionSpec spec;
@@ -221,11 +221,11 @@ public class ManifestReader<F extends ContentFile<F>> extends CloseableGroup
     this.scanMetrics = newScanMetrics;
     return this;
   }
-
+  // 返回元数据文件中的所有条目
   CloseableIterable<ManifestEntry<F>> entries() {
     return entries(false /* all entries */);
   }
-
+  // 用于获取 Manifest 文件中的条目，如果存在行过滤器、分区过滤器或分区集，则创建一个评估器和度量评估器。否则返回所有条目。
   private CloseableIterable<ManifestEntry<F>> entries(boolean onlyLive) {
     if (hasRowFilter() || hasPartitionFilter() || partitionSet != null) {
       Evaluator evaluator = evaluator();
@@ -267,8 +267,8 @@ public class ManifestReader<F extends ContentFile<F>> extends CloseableGroup
     return partitionSet == null
         || partitionSet.contains(fileToCheck.specId(), fileToCheck.partition());
   }
-
-  private CloseableIterable<ManifestEntry<F>> open(Schema projection) {
+  // 根据需要的schema返回元数据表中的数据
+  private CloseableIterable<ManifestEntry<F>> open(Schema projection) { // 根据文件schema，读取avro文件，即元数据，也即元数据也是以表形式存储
     FileFormat format = FileFormat.fromFileName(file.location());
     Preconditions.checkArgument(
         format != null, "Unable to determine format of manifest: %s", file.location());
@@ -282,7 +282,7 @@ public class ManifestReader<F extends ContentFile<F>> extends CloseableGroup
       fields.add(DataFile.FIRST_ROW_ID);
     }
     fields.add(MetadataColumns.ROW_POSITION);
-
+    // 获得Avro元数据文件的Reader，也即读取元数据表，也即在这里获得了Datafile列表，GenerateDataFile列表
     CloseableIterable<ManifestEntry<F>> reader =
         InternalData.read(format, file)
             .project(ManifestEntry.wrapFileSchema(Types.StructType.of(fields)))
@@ -293,12 +293,12 @@ public class ManifestReader<F extends ContentFile<F>> extends CloseableGroup
             .build();
 
     addCloseable(reader);
-
+    //对每个DataFile添加元数据，然后转为iterator
     CloseableIterable<ManifestEntry<F>> withMetadata =
         CloseableIterable.transform(reader, inheritableMetadata::apply);
     return CloseableIterable.transform(withMetadata, idAssigner(firstRowId));
   }
-
+  // 返回元数据文件中的当前有效的条目，即存活条目
   CloseableIterable<ManifestEntry<F>> liveEntries() {
     return entries(true /* only live entries */);
   }

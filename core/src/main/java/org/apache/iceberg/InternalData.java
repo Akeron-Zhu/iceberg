@@ -35,13 +35,13 @@ import org.slf4j.LoggerFactory;
 
 public class InternalData {
   private InternalData() {}
-
+  // 注册对应格式的Raeder与Writer，从代码看注册了Avro和Parquet的
   private static final Logger LOG = LoggerFactory.getLogger(InternalData.class);
   private static final Map<FileFormat, Function<OutputFile, WriteBuilder>> WRITE_BUILDERS =
       Maps.newConcurrentMap();
   private static final Map<FileFormat, Function<InputFile, ReadBuilder>> READ_BUILDERS =
       Maps.newConcurrentMap();
-
+  // 注册函数，可以从这个函数的调用看出注册了Avro与Parquet的读写函数，后面会用到
   static void register(
       FileFormat format,
       Function<OutputFile, WriteBuilder> writeBuilder,
@@ -70,7 +70,7 @@ public class InternalData {
       LOG.info("Unable to register Parquet for metadata files: {}", e.getMessage());
     }
   }
-
+  // 静态函数注册avro状态
   static {
     registerSupportedFormats();
   }

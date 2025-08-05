@@ -40,7 +40,7 @@ import org.apache.iceberg.relocated.com.google.common.collect.ImmutableMap;
 import org.apache.iceberg.util.PropertyUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
+//ManifestFiles用于读取或写入Manifest文件，即生成ManifestFile文件的ManifestReader或ManifestWriter,是总的使用接口。
 public class ManifestFiles {
   private ManifestFiles() {}
 

@@ -26,10 +26,10 @@ import org.apache.iceberg.io.InputFile;
 import org.apache.iceberg.io.OutputFile;
 import org.apache.iceberg.relocated.com.google.common.base.Preconditions;
 import org.apache.iceberg.relocated.com.google.common.collect.Lists;
-
+// ManifestLists用于读取ManifestList文件,返回文件中包含的Manifest文件列表，或用于生成写ManifestList文件的Writer
 class ManifestLists {
   private ManifestLists() {}
-
+  // 通过读取ManifestList文件（avro格式）获得MainfestFile的列表
   static List<ManifestFile> read(InputFile manifestList) {
     try (CloseableIterable<ManifestFile> files =
         InternalData.read(FileFormat.AVRO, manifestList)
@@ -46,7 +46,7 @@ class ManifestLists {
           e, "Cannot read manifest list file: %s", manifestList.location());
     }
   }
-
+  // 写ManifestList文件，根据V1，V2，V3表版本来写
   static ManifestListWriter write(
       int formatVersion,
       OutputFile manifestListFile,

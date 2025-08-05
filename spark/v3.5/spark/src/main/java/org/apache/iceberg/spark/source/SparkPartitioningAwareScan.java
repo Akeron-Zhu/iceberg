@@ -60,7 +60,7 @@ abstract class SparkPartitioningAwareScan<T extends PartitionScanTask> extends S
     implements SupportsReportPartitioning {
 
   private static final Logger LOG = LoggerFactory.getLogger(SparkPartitioningAwareScan.class);
-
+  // iceberg中的scan,SnapshotScan的子类BaseDistributedDataScan
   private final Scan<?, ? extends ScanTask, ? extends ScanTaskGroup<?>> scan;
   private final boolean preserveDataGrouping;
 
@@ -95,7 +95,8 @@ abstract class SparkPartitioningAwareScan<T extends PartitionScanTask> extends S
   protected Scan<?, ? extends ScanTask, ? extends ScanTaskGroup<?>> scan() {
     return scan;
   }
-
+  // 通过实现 outputPartitioning() 方法，返回一个 Partitioning 对象，告知 Spark 当前数据源是如何分区的
+  // 返回的 Partitioning 类型通常为 KeyGroupedPartitioning 或 UnknownPartitioning
   @Override
   public Partitioning outputPartitioning() {
     if (groupingKeyType().fields().isEmpty()) {
@@ -168,7 +169,7 @@ abstract class SparkPartitioningAwareScan<T extends PartitionScanTask> extends S
 
     return specs;
   }
-
+  // 从scan中获取所有要读取的DataFile的BaseFileSacnTask，放到tasks中
   protected synchronized List<T> tasks() {
     if (tasks == null) {
       try (CloseableIterable<? extends ScanTask> taskIterable = scan.planFiles()) {
@@ -192,7 +193,7 @@ abstract class SparkPartitioningAwareScan<T extends PartitionScanTask> extends S
 
     return tasks;
   }
-
+  // 根据是否有GroupKey,将tasks组织成taskGroups
   @Override
   protected synchronized List<ScanTaskGroup<T>> taskGroups() {
     if (taskGroups == null) {

@@ -62,7 +62,7 @@ class ManifestGroup {
   private List<String> columns;
   private boolean caseSensitive;
   private Set<Integer> columnsToKeepStats;
-  private ExecutorService executorService;
+  private ExecutorService executorService; // 是否并行，使用多线程
   private ScanMetrics scanMetrics;
 
   ManifestGroup(FileIO io, Iterable<ManifestFile> manifests) {
@@ -165,7 +165,7 @@ class ManifestGroup {
   /**
    * Returns an iterable of scan tasks. It is safe to add entries of this iterable to a collection
    * as {@link DataFile} in each {@link FileScanTask} is defensively copied.
-   *
+   * 创建DataFile的Scan迭代器，都是BaseFileScanTask
    * @return a {@link CloseableIterable} of {@link FileScanTask}
    */
   public CloseableIterable<FileScanTask> planFiles() {
@@ -201,12 +201,12 @@ class ManifestGroup {
 
     Iterable<CloseableIterable<T>> tasks =
         entries(
-            (manifest, entries) -> {
+            (manifest, entries) -> { // 根据manifest和entries生成FileScanTask, manifest用获取TaskContext
               int specId = manifest.partitionSpecId();
               TaskContext taskContext = taskContextCache.get(specId);
-              return createTasksFunc.apply(entries, taskContext);
+              return createTasksFunc.apply(entries, taskContext); // 为每个DataFile文件生成BaseFileScanTask
             });
-
+    // 是否使用多线程加载
     if (executorService != null) {
       return new ParallelIterable<>(tasks, executorService);
     } else {
@@ -219,7 +219,7 @@ class ManifestGroup {
    *
    * <p>Entries are not copied and it is the caller's responsibility to make defensive copies if
    * adding these entries to a collection.
-   *
+   * 返回ManifestEntry的迭代器
    * @return a CloseableIterable of manifest entries.
    */
   public CloseableIterable<ManifestEntry<DataFile>> entries() {
@@ -238,10 +238,11 @@ class ManifestGroup {
     return entries(
         (manifest, entries) -> CloseableIterable.transform(entries, ManifestEntry::file));
   }
-
+  // 获取manifest的内容条目，即ManifestEntry，其包含DataFile，使用传入的函数entryFn创建DataFile条目对应的FileScanTask
   private <T> Iterable<CloseableIterable<T>> entries(
-      BiFunction<ManifestFile, CloseableIterable<ManifestEntry<DataFile>>, CloseableIterable<T>>
+      BiFunction<ManifestFile, CloseableIterable<ManifestEntry<DataFile>>, CloseableIterable<T>> // 根据manifest和entries生成FileScanTask, manifest用获取TaskContext
           entryFn) {
+    // 根据specById做缓存
     LoadingCache<Integer, ManifestEvaluator> evalCache =
         specsById == null
             ? null
@@ -256,7 +257,7 @@ class ManifestGroup {
                           spec,
                           caseSensitive);
                     });
-
+    // 创建Evaluator选择对应的Manifest文件
     Evaluator evaluator;
     if (fileFilter != null && fileFilter != Expressions.alwaysTrue()) {
       evaluator = new Evaluator(DataFile.getType(EMPTY_STRUCT), fileFilter, caseSensitive);
@@ -273,7 +274,7 @@ class ManifestGroup {
                 scanMetrics.skippedDataManifests(),
                 closeableDataManifests,
                 manifest -> evalCache.get(manifest.partitionSpecId()).eval(manifest));
-
+    // 忽略掉类型为delete的文件
     if (ignoreDeleted) {
       // only scan manifests that have entries other than deletes
       // remove any manifests that don't have any existing or added files. if either the added or
@@ -284,7 +285,7 @@ class ManifestGroup {
               matchingManifests,
               manifest -> manifest.hasAddedFiles() || manifest.hasExistingFiles());
     }
-
+    // 忽略掉Existing文件
     if (ignoreExisting) {
       // only scan manifests that have entries other than existing
       // remove any manifests that don't have any deleted or added files. if either the added or
@@ -307,6 +308,7 @@ class ManifestGroup {
 
               @Override
               public CloseableIterator<T> iterator() {
+                // 创建一个ManifestReader用于读取指定的Manifest文件
                 ManifestReader<DataFile> reader =
                     ManifestFiles.read(manifest, io, specsById)
                         .filterRows(dataFilter)
@@ -316,10 +318,10 @@ class ManifestGroup {
                         .scanMetrics(scanMetrics);
 
                 CloseableIterable<ManifestEntry<DataFile>> entries;
-                if (ignoreDeleted) {
-                  entries = reader.liveEntries();
+                if (ignoreDeleted) { // 是否只读取未被删除的条目
+                  entries = reader.liveEntries(); // 只读取未被删除的
                 } else {
-                  entries = reader.entries();
+                  entries = reader.entries(); // 读取所有条目
                 }
 
                 if (ignoreExisting) {
@@ -355,17 +357,17 @@ class ManifestGroup {
               }
             });
   }
-
+  // 为DataFile创建Scan，读取元数据中的DataFile条目，为这些条目创建BaseFileScanTask，以读取实际数据
   private static CloseableIterable<FileScanTask> createFileScanTasks(
       CloseableIterable<ManifestEntry<DataFile>> entries, TaskContext ctx) {
     return CloseableIterable.transform(
         entries,
         entry -> {
           DataFile dataFile =
-              ContentFileUtil.copy(entry.file(), ctx.shouldKeepStats(), ctx.columnsToKeepStats());
-          DeleteFile[] deleteFiles = ctx.deletes().forEntry(entry);
+              ContentFileUtil.copy(entry.file(), ctx.shouldKeepStats(), ctx.columnsToKeepStats()); // 读取DataFile
+          DeleteFile[] deleteFiles = ctx.deletes().forEntry(entry); // 读即该DataFile对应的DeleteFile
           ScanMetricsUtil.fileTask(ctx.scanMetrics(), dataFile, deleteFiles);
-          return new BaseFileScanTask(
+          return new BaseFileScanTask( // 创建FileScanTask
               dataFile, deleteFiles, ctx.schemaAsString(), ctx.specAsString(), ctx.residuals());
         });
   }

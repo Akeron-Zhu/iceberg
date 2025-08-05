@@ -111,10 +111,10 @@ public abstract class SnapshotScan<ThisT, T extends ScanTask, G extends ScanTask
 
     return useSnapshot(SnapshotUtil.snapshotIdAsOfTime(table(), timestampMillis));
   }
-
+  // 获取当前任务对应的DataFileScan
   @Override
   public CloseableIterable<T> planFiles() {
-    Snapshot snapshot = snapshot();
+    Snapshot snapshot = snapshot(); // 获取当前snapshot
 
     if (snapshot == null) {
       LOG.info("Scanning empty table {}", table());
@@ -127,7 +127,7 @@ public abstract class SnapshotScan<ThisT, T extends ScanTask, G extends ScanTask
         snapshot.snapshotId(),
         DateTimeUtil.formatTimestampMillis(snapshot.timestampMillis()),
         ExpressionUtil.toSanitizedString(filter()));
-
+    // 通知Listeners，发送ScanEvent
     Listeners.notifyAll(new ScanEvent(table().name(), snapshot.snapshotId(), filter(), schema()));
     List<Integer> projectedFieldIds = Lists.newArrayList(TypeUtil.getProjectedIds(schema()));
     List<String> projectedFieldNames =
@@ -136,7 +136,7 @@ public abstract class SnapshotScan<ThisT, T extends ScanTask, G extends ScanTask
     Timer.Timed planningDuration = scanMetrics().totalPlanningDuration().start();
 
     return CloseableIterable.whenComplete(
-        doPlanFiles(),
+        doPlanFiles(), // 得到本次任务对应的FileScan，当迭代器读取完后运行如下函数
         () -> {
           planningDuration.stop();
           Map<String, String> metadata = Maps.newHashMap(context().options());
